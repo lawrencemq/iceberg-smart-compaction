@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## Unreleased
+
+- Publishing is triggered by pushing a `vX.Y.Z` tag. The workflow checks the tag against `__version__` and the built files, then creates the GitHub release.
+
+## 0.1.0
 
 First release.
 
