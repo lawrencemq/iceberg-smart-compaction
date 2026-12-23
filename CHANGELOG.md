@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
-- Publishing is triggered by pushing a `vX.Y.Z` tag. The workflow checks the tag against `__version__` and the built files, then creates the GitHub release.
+- README images and documentation links now use absolute GitHub URLs, so they render on
+  the PyPI project page.
 
 ## 0.1.0
 
@@ -18,3 +19,4 @@ First release.
 - Spark SQL generation (`rewrite_data_files`) with partition-transform translation.
 - Evaluation, temperature sweeps, a synthetic table simulator and matplotlib charts.
 - CLI: `iceberg-smart-compaction plan | rank | demo`.
+- Publishing is triggered by pushing a `vX.Y.Z` tag. The workflow checks the tag against `__version__` and the built files, then creates the GitHub release.
