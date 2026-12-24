@@ -47,7 +47,9 @@ The `publish` workflow then:
 - fails unless the tagged commit is on `main`;
 - runs the tests, builds, runs `twine check`, and confirms the wheel and sdist carry the same version;
 - uploads to PyPI with trusted publishing (environment `pypi`);
-- creates a GitHub release with generated notes and the built files attached.
+- creates a GitHub release with generated notes and the built files attached. If you
+  already created the release by hand (to write your own notes), it keeps your notes
+  and just attaches the files.
 
 If a check fails, nothing is uploaded. Delete the tag (`git push --delete origin v0.2.0`), fix
 it, and tag again. PyPI never accepts the same version twice, so a version that did
