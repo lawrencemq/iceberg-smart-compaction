@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The publish workflow no longer fails when the GitHub release already exists; it
+  attaches the built files to it instead.
+
 ## 0.1.1
 
 - README images and documentation links now use absolute GitHub URLs, so they render on
