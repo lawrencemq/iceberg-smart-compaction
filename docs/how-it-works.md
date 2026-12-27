@@ -14,8 +14,8 @@ From Iceberg's `files` metadata table (`table.inspect.files()` in pyiceberg,
 | statistic | meaning |
 |---|---|
 | `data_file_count`, `data_bytes` | data files and their total size |
-| `small_file_count`, `small_file_bytes` | data files `< min_file_size` (default 128 MiB) |
-| `large_file_count`, `large_file_bytes` | data files `> max_file_size` (default 512 MiB) |
+| `small_file_count`, `small_file_bytes` | data files `< min_file_size` (half the target: 128 MiB unless the table or you say otherwise) |
+| `large_file_count`, `large_file_bytes` | data files `> max_file_size` (twice the target: 512 MiB by default) |
 | `position_delete_file_count`, `equality_delete_file_count`, `delete_bytes` | merge-on-read delete files |
 | `data_bytes_sq` | sum of squared sizes (for standard deviation) |
 

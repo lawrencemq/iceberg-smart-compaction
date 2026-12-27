@@ -139,3 +139,27 @@ def test_spark_deletes_and_snapshot(spark):
     spark.sql(stmts[0]).collect()
     after = partition_stats_from_spark(spark, "local.db.cdc")
     assert sum(s.delete_file_count for s in after) < sum(s.delete_file_count for s in stats)
+
+
+@pytest.mark.spark
+def test_spark_table_target_file_size(spark):
+    from iceberg_smart_compaction import MB, plan_compaction
+    from iceberg_smart_compaction.sources.spark import table_properties_from_spark
+
+    spark.sql("DROP TABLE IF EXISTS local.db.sized")
+    spark.sql(f"""CREATE TABLE local.db.sized (k bigint) USING iceberg
+                  TBLPROPERTIES ('write.target-file-size-bytes'='{64 * MB}')""")
+    for i in range(4):
+        spark.sql(f"INSERT INTO local.db.sized VALUES ({i})")
+    assert table_properties_from_spark(spark, "local.db.sized")[
+        "write.target-file-size-bytes"] == str(64 * MB)
+
+    plan = plan_compaction("local.db.sized", "eager", spark=spark)
+    assert plan.config.target_file_size == 64 * MB
+    assert plan.summary()["file_size_source"] == "table"
+    (stmt,) = plan.to_spark_sql()
+    assert f"'target-file-size-bytes', '{64 * MB}'" in stmt
+    spark.sql(stmt).collect()  # Iceberg accepts the size options
+
+    override = plan_compaction("local.db.sized", spark=spark, target_file_size=128 * MB)
+    assert override.config.target_file_size == 128 * MB

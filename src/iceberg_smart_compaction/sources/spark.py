@@ -84,6 +84,15 @@ def partition_stats_from_spark(
     return aggregate_files_dataframe(files_dataframe(spark, table, snapshot_id), config)
 
 
+def table_properties_from_spark(spark: Any, table: str) -> dict[str, str]:
+    """The table's properties, from ``SHOW TBLPROPERTIES`` (empty if unavailable)."""
+    try:
+        rows = spark.sql(f"SHOW TBLPROPERTIES {table}").collect()
+    except Exception:  # pragma: no cover - depends on catalog
+        return {}
+    return {str(r[0]): str(r[1]) for r in rows}
+
+
 def parse_describe_partitioning(rows: list[tuple[str, str]]) -> list[str]:
     """Extract transforms (``days(ts)``, ``region``…) from ``DESCRIBE TABLE`` rows."""
     out, in_section = [], False

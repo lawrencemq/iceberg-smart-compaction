@@ -143,3 +143,49 @@ def test_arrow_without_partition_column(config):
                       "file_size_in_bytes": [1, 2], "record_count": [1, 1]})
     (s,) = partition_stats_from_arrow(arrow, CompactionConfig())
     assert s.partition.is_unpartitioned and s.data_file_count == 2
+
+
+class TestTableFileSizes:
+    @pytest.fixture
+    def table(self, pyiceberg_table):
+        with pyiceberg_table.transaction() as tx:
+            tx.set_properties({"write.target-file-size-bytes": str(64 * MB)})
+        return pyiceberg_table
+
+    def test_plan_uses_table_target(self, table):
+        plan = plan_compaction(table, temperature="eager")
+        assert plan.config.target_file_size == 64 * MB
+        assert plan.config.min_file_size == 32 * MB
+        assert plan.config.max_file_size == 128 * MB
+        assert plan.summary()["file_size_source"] == "table"
+        assert f"'target-file-size-bytes', '{64 * MB}'" in plan.to_spark_sql("cat")[0]
+
+    def test_explicit_override_wins(self, table):
+        plan = plan_compaction(table, target_file_size=512 * MB)
+        assert plan.config.target_file_size == 512 * MB
+        assert plan.summary()["file_size_source"] == "config"
+
+    def test_config_object_override_wins(self, table):
+        plan = plan_compaction(table, config=CompactionConfig(target_file_size=128 * MB))
+        assert plan.config.target_file_size == 128 * MB
+
+    def test_ignore_table_properties(self, table):
+        plan = plan_compaction(table, use_table_properties=False)
+        assert plan.config.target_file_size == 256 * MB
+        assert plan.summary()["file_size_source"] == "default"
+
+    def test_rank_uses_table_target(self, table):
+        (top, *_) = rank_partitions(table)
+        assert top.files_after == 1
+
+    def test_small_classification_uses_table_sizes(self, pyiceberg_catalog):
+        # 2 KiB-ish files; with a tiny table target they stop counting as "small".
+        t = pyiceberg_catalog.create_table(
+            "db.tiny", schema=_arrow_schema(),
+            properties={"write.target-file-size-bytes": "200"})
+        for _ in range(3):
+            t.append(_batch("us", 1))
+        _, cfg, *_ = __import__("iceberg_smart_compaction").load_partition_stats(t)
+        assert cfg.target_file_size == 200
+        st = partition_stats_from_pyiceberg(t, cfg)
+        assert st[0].small_file_count == 0

@@ -10,12 +10,18 @@ threshold between two curated end points:
 
 Any threshold can also be pinned explicitly, in which case it ignores the
 temperature. :meth:`CompactionConfig.resolved` returns the concrete values.
+
+File sizes resolve in this order: a value you set explicitly, then the table's
+``write.target-file-size-bytes`` property (see :meth:`CompactionConfig.with_table_properties`),
+then the library defaults (256 MiB target, 128 MiB to 512 MiB healthy).
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, fields, replace
+import warnings
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from .models import MB
@@ -29,6 +35,30 @@ PRESETS: dict[str, float] = {
 }
 
 DEFAULT_TEMPERATURE = 0.5
+
+TARGET_FILE_SIZE_PROPERTY = "write.target-file-size-bytes"
+"""The Iceberg table property that sets the size writers (and compaction) aim for."""
+DEFAULT_TARGET_FILE_SIZE = 256 * MB
+"""Used when neither you nor the table set a target file size."""
+_SIZE_FIELDS = ("target_file_size", "min_file_size", "max_file_size")
+
+
+def parse_target_file_size(properties: Mapping[str, Any] | None) -> int | None:
+    """The table's ``write.target-file-size-bytes``, or ``None`` if unset or invalid."""
+    if not properties:
+        return None
+    raw = properties.get(TARGET_FILE_SIZE_PROPERTY)
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        value = int(str(raw).strip())
+    except ValueError:
+        value = 0
+    if value <= 0:
+        warnings.warn(f"ignoring invalid table property {TARGET_FILE_SIZE_PROPERTY}={raw!r}",
+                      stacklevel=2)
+        return None
+    return value
 
 
 def resolve_temperature(temperature: float | str | None) -> float:
@@ -75,17 +105,27 @@ class CompactionConfig:
 
     Temperature-driven thresholds default to ``None`` (derive from ``temperature``).
     Setting one explicitly pins it regardless of temperature.
+
+    File sizes left unset are filled in automatically: the target comes from the
+    table's ``write.target-file-size-bytes`` when the table sets it (and
+    ``use_table_properties`` is on), otherwise 256 MiB; an unset minimum is half the
+    target and an unset maximum is twice the target. Anything you set yourself wins.
     """
 
     temperature: float = DEFAULT_TEMPERATURE
 
     # --- what "healthy" looks like -------------------------------------------
-    target_file_size: int = 256 * MB
-    """The size compaction writes (Iceberg ``write.target-file-size-bytes``)."""
-    min_file_size: int = 128 * MB
-    """Files below this are *small*."""
-    max_file_size: int = 512 * MB
-    """Files above this are *large*."""
+    target_file_size: int = None  # type: ignore[assignment]
+    """The size compaction writes. Unset: the table's ``write.target-file-size-bytes``,
+    else 256 MiB."""
+    min_file_size: int = None  # type: ignore[assignment]
+    """Files below this are *small*. Unset: half the target."""
+    max_file_size: int = None  # type: ignore[assignment]
+    """Files above this are *large*. Unset: twice the target."""
+    use_table_properties: bool = True
+    """Take the target file size from the table's properties when you haven't set one."""
+    table_target_file_size: int | None = None
+    """The table's ``write.target-file-size-bytes``, once read (see ``with_table_properties``)."""
 
     # --- cost model (see docs/cost-model.md) ---------------------------------
     file_open_cost: int = 4 * MB
@@ -119,12 +159,22 @@ class CompactionConfig:
     max_rewrite_bytes: int | None = None
     """Budget: at most this many bytes rewritten in total (best score first)."""
 
+    # Which sizes were filled in automatically, and with what, so that ``replace()``
+    # and ``with_table_properties()`` can tell them from values you set.
+    _auto_sizes: tuple[tuple[str, int], ...] | None = field(
+        default=None, repr=False, compare=False)
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "temperature", resolve_temperature(self.temperature))
-        if not 0 < self.min_file_size <= self.target_file_size <= self.max_file_size:
+        self._resolve_sizes()
+        if not 0 < self.min_file_size < self.target_file_size < self.max_file_size:
+            hint = ""
+            if self.file_size_source == "table":
+                hint = (f" (the target came from the table's {TARGET_FILE_SIZE_PROPERTY}; "
+                        "set target_file_size or use_table_properties=False to override)")
             raise ValueError(
-                "expected 0 < min_file_size <= target_file_size <= max_file_size, got "
-                f"{self.min_file_size}, {self.target_file_size}, {self.max_file_size}"
+                "expected 0 < min_file_size < target_file_size < max_file_size, got "
+                f"{self.min_file_size}, {self.target_file_size}, {self.max_file_size}{hint}"
             )
         if self.file_open_cost < 0 or self.rewrite_cost_factor <= 0:
             raise ValueError("file_open_cost must be >= 0 and rewrite_cost_factor > 0")
@@ -134,6 +184,49 @@ class CompactionConfig:
             v = getattr(self, name)
             if v is not None and v < 0:
                 raise ValueError(f"{name} must be >= 0")
+
+    def _resolve_sizes(self) -> None:
+        previous = dict(self._auto_sizes or ())
+
+        def is_auto(name: str) -> bool:
+            value = getattr(self, name)
+            return value is None or (name in previous and value == previous[name])
+
+        auto = [n for n in _SIZE_FIELDS if is_auto(n)]
+        if self.table_target_file_size is not None and self.table_target_file_size <= 0:
+            raise ValueError("table_target_file_size must be > 0")
+        target = self.target_file_size
+        if "target_file_size" in auto:
+            target = ((self.table_target_file_size if self.use_table_properties else None)
+                      or DEFAULT_TARGET_FILE_SIZE)
+        derived = {"target_file_size": target, "min_file_size": target // 2,
+                   "max_file_size": target * 2}
+        for name in auto:
+            object.__setattr__(self, name, derived[name])
+        object.__setattr__(self, "_auto_sizes", tuple((n, derived[n]) for n in auto))
+
+    def is_auto(self, name: str) -> bool:
+        """Whether a file-size setting was filled in for you rather than set explicitly."""
+        if name not in _SIZE_FIELDS:
+            raise KeyError(name)
+        return name in dict(self._auto_sizes or ())
+
+    @property
+    def file_size_source(self) -> str:
+        """Where ``target_file_size`` came from: ``"config"``, ``"table"`` or ``"default"``."""
+        if not self.is_auto("target_file_size"):
+            return "config"
+        if self.use_table_properties and self.table_target_file_size is not None:
+            return "table"
+        return "default"
+
+    def with_table_properties(self, properties: Mapping[str, Any] | None) -> CompactionConfig:
+        """Fill unset file sizes from a table's properties (a no-op when
+        ``use_table_properties`` is off or the table doesn't set a target)."""
+        target = parse_target_file_size(properties)
+        if target == self.table_target_file_size:
+            return self
+        return replace(self, table_target_file_size=target)
 
     @classmethod
     def from_temperature(cls, temperature: float | str, **overrides: Any) -> CompactionConfig:
@@ -155,7 +248,8 @@ class CompactionConfig:
 
     def resolved(self) -> dict[str, Any]:
         """Every setting with temperature-driven values filled in."""
-        out = {f.name: getattr(self, f.name) for f in fields(self)}
+        out = {f.name: getattr(self, f.name) for f in fields(self) if not f.name.startswith("_")}
         for name in _TEMPERATURE_CURVES:
             out[name] = self.threshold(name)
+        out["file_size_source"] = self.file_size_source
         return out

@@ -79,3 +79,19 @@ def test_load_table_uses_load_catalog(monkeypatch):
         ["plan", "--catalog", "c", "--table", "db.t", "--catalog-property", "uri=x=y"])
     assert cli._load_table(args) == "T"
     assert seen == {"name": "c", "props": {"uri": "x=y"}, "table": "db.t"}
+
+
+def test_plan_shows_file_size_source(capsys, catalog_table):
+    out = run(capsys, "plan", *TABLE, "-t", "eager")
+    assert "file sizes: target 256.0 MiB" in out and "(from default)" in out
+
+
+def test_table_property_and_ignore_flag(capsys, catalog_table):
+    with catalog_table.transaction() as tx:
+        tx.set_properties({"write.target-file-size-bytes": str(64 * 2**20)})
+    assert "target 64.0 MiB" in run(capsys, "plan", *TABLE) and "(from table)" in run(
+        capsys, "plan", *TABLE)
+    out = run(capsys, "plan", *TABLE, "--ignore-table-properties")
+    assert "target 256.0 MiB" in out
+    out = run(capsys, "plan", *TABLE, "--target-file-size-mb", "512")
+    assert "target 512.0 MiB" in out and "(from config)" in out

@@ -43,13 +43,44 @@ logging.
 
 ## File-size targets
 
-| option | default | meaning |
-|---|---|---|
-| `target_file_size` | 256 MiB | size compaction writes; match your `write.target-file-size-bytes` |
-| `min_file_size` | 128 MiB | below this a data file is *small* |
-| `max_file_size` | 512 MiB | above this a data file is *large* |
+By default the sizes come **from the table**. Anything you set yourself takes precedence.
 
-They must satisfy `0 < min ≤ target ≤ max`.
+| option | when you don't set it | meaning |
+|---|---|---|
+| `target_file_size` | the table's `write.target-file-size-bytes`, else 256 MiB | size compaction writes |
+| `min_file_size` | half the target | below this a data file is *small* |
+| `max_file_size` | twice the target | above this a data file is *large* |
+| `use_table_properties` | `True` | set `False` to ignore the table's property |
+
+So a table with `write.target-file-size-bytes = 536870912` (512 MiB) is judged
+against 256 MiB to 1 GiB. A table that doesn't set the property uses the library
+default: 256 MiB, within 128 MiB to 512 MiB.
+
+```python
+plan_compaction(table)                                  # follow the table
+plan_compaction(table, target_file_size=128 * MB)       # override the target (min/max follow)
+plan_compaction(table, min_file_size=100 * MB)          # table target, your own minimum
+plan_compaction(table, use_table_properties=False)      # ignore the table: 256 MiB defaults
+```
+
+```bash
+iceberg-smart-compaction plan --catalog prod --table db.events --target-file-size-mb 128
+```
+
+```bash
+iceberg-smart-compaction plan --catalog prod --table db.events --ignore-table-properties
+```
+
+`plan.config` holds the sizes that were used, and `plan.summary()["file_size_source"]` says
+where the target came from: `"config"`, `"table"` or `"default"`. The `plan` command
+prints them under its table.
+
+The sizes must satisfy `0 < min < target < max`. Iceberg's `rewrite_data_files` rejects
+anything else.
+
+> **Note** `dataclasses.replace(config, target_file_size=X)` with the same value the
+> config filled in automatically leaves it automatic. Pass sizes to `CompactionConfig(...)`
+> or as keyword arguments to `plan_compaction` to make them explicit.
 
 ## Cost model
 

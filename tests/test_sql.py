@@ -5,7 +5,7 @@ import uuid
 import pytest
 from conftest import key, stats
 
-from iceberg_smart_compaction import CompactionConfig, PartitionField, PartitionKey, recommend
+from iceberg_smart_compaction import MB, CompactionConfig, PartitionField, PartitionKey, recommend
 from iceberg_smart_compaction.sql import (
     field_predicate,
     quote_identifier,
@@ -131,9 +131,37 @@ class TestRewriteSql:
         return recommend([stats("2024-01-01", [1] * 500)], CompactionConfig(), **kw)
 
     def test_basic(self):
-        (stmt,) = self.plan(table_name="db.events").to_spark_sql(catalog="cat")
+        (stmt,) = self.plan(table_name="db.events").to_spark_sql(
+            catalog="cat", include_size_options=False)
         assert stmt == ("CALL cat.system.rewrite_data_files(table => 'db.events', "
                         "where => 'day = \\'2024-01-01\\'')")
+
+    def test_size_options_match_the_plan(self):
+        (stmt,) = self.plan(table_name="db.events").to_spark_sql(catalog="cat")
+        assert stmt.endswith(
+            "options => map('target-file-size-bytes', '268435456', "
+            "'min-file-size-bytes', '134217728', 'max-file-size-bytes', '536870912', "
+            "'min-input-files', '2'))")
+
+    def test_size_options_follow_config(self):
+        cfg = CompactionConfig(target_file_size=512 * MB, min_input_files=5)
+        plan = recommend([stats("2024-01-01", [1] * 500)], cfg)
+        (stmt,) = plan.to_spark_sql("cat", "db.t")
+        assert f"'target-file-size-bytes', '{512 * MB}'" in stmt
+        assert f"'min-file-size-bytes', '{256 * MB}'" in stmt
+        assert f"'max-file-size-bytes', '{1024 * MB}'" in stmt
+        assert "'min-input-files', '5'" in stmt
+
+    def test_user_options_override_size_options(self):
+        (stmt,) = self.plan().to_spark_sql("cat", "db.t",
+                                           options={"min-input-files": "7"})
+        assert "'min-input-files', '7'" in stmt
+        assert stmt.count("min-input-files") == 1
+
+    def test_no_size_options_without_config(self):
+        from iceberg_smart_compaction.sql import rewrite_options
+
+        assert rewrite_options(None) == {}
 
     def test_catalog_from_table_name(self):
         (stmt,) = self.plan(table_name="cat.db.events").to_spark_sql()
@@ -141,7 +169,8 @@ class TestRewriteSql:
 
     def test_options(self):
         (stmt,) = self.plan().to_spark_sql("cat", "db.t", options={"partial-progress.enabled":
-                                                                   "true"})
+                                                                   "true"},
+                                           include_size_options=False)
         assert "options => map('partial-progress.enabled', 'true')" in stmt
 
     def test_delete_threshold_added_for_delete_reason(self):
@@ -157,7 +186,7 @@ class TestRewriteSql:
 
     def test_unpartitioned_omits_where(self):
         plan = recommend([stats(PartitionKey(), [1] * 500)])
-        (stmt,) = plan.to_spark_sql("cat", "db.t")
+        (stmt,) = plan.to_spark_sql("cat", "db.t", include_size_options=False)
         assert "where" not in stmt
 
     def test_uses_partition_columns(self):

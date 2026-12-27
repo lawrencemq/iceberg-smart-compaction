@@ -54,3 +54,18 @@ def test_load_partition_stats_returns_config():
     assert cfg.temperature == 0.75
     assert name is None and cols == {}
     assert len(st) == 1
+
+
+def test_plan_carries_resolved_config():
+    plan = plan_compaction([stats("a", [1] * 500)])
+    assert plan.config is not None
+    s = plan.summary()
+    assert s["target_file_size"] == 256 * MB
+    assert s["file_size_source"] == "default"
+
+
+def test_override_equal_to_default_is_explicit():
+    _, cfg, *_ = load_partition_stats([], target_file_size=256 * MB)
+    assert cfg.file_size_source == "config"
+    assert cfg.with_table_properties(
+        {"write.target-file-size-bytes": str(512 * MB)}).target_file_size == 256 * MB

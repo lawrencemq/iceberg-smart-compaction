@@ -50,6 +50,10 @@ def format_plan_table(plan: CompactionPlan) -> str:
               f"rewrite {_human_bytes(s['rewrite_bytes'])}; "
               f"files {s['files_before']:,}→{s['files_after']:,} "
               f"(temperature {s['temperature']:.2f})")
+    if "target_file_size" in s:
+        footer += (f"\nfile sizes: target {_human_bytes(s['target_file_size'])}, small < "
+                   f"{_human_bytes(s['min_file_size'])}, large > "
+                   f"{_human_bytes(s['max_file_size'])} (from {s['file_size_source']})")
     return _table(rows) + footer
 
 
@@ -94,6 +98,8 @@ def _config(args: argparse.Namespace) -> CompactionConfig:
         kw["min_file_size"] = int(args.min_file_size_mb * MB)
     if args.max_file_size_mb:
         kw["max_file_size"] = int(args.max_file_size_mb * MB)
+    if getattr(args, "ignore_table_properties", False):
+        kw["use_table_properties"] = False
     if getattr(args, "max_partitions", None) is not None:
         kw["max_partitions"] = args.max_partitions
     if getattr(args, "max_rewrite_gb", None) is not None:
@@ -190,9 +196,13 @@ def build_parser() -> argparse.ArgumentParser:
                             help="extra catalog property (repeatable)")
         sp.add_argument("--temperature", "-t", default="balanced",
                         help="0..1 or frugal|conservative|balanced|aggressive|eager")
-        sp.add_argument("--target-file-size-mb", type=float)
-        sp.add_argument("--min-file-size-mb", type=float)
-        sp.add_argument("--max-file-size-mb", type=float)
+        sp.add_argument("--target-file-size-mb", type=float,
+                        help="default: the table's write.target-file-size-bytes, else 256")
+        sp.add_argument("--min-file-size-mb", type=float, help="default: half the target")
+        sp.add_argument("--max-file-size-mb", type=float, help="default: twice the target")
+        if table:
+            sp.add_argument("--ignore-table-properties", action="store_true",
+                            help="don't take the target file size from the table")
 
     sp = sub.add_parser("plan", help="list partitions to compact")
     common(sp)

@@ -65,13 +65,22 @@ def load_partition_stats(
 ) -> tuple[list[PartitionStats], CompactionConfig, str | None, dict[int, list[Any]]]:
     """Resolve the config and read per-partition stats from any supported source.
 
-    Returns ``(stats, config, table_name, partition_columns)``.
+    File sizes you haven't set are taken from the table's
+    ``write.target-file-size-bytes`` property when it has one (pyiceberg and Spark
+    tables; pass ``use_table_properties=False`` to stop that).
+
+    Returns ``(stats, config, table_name, partition_columns)``. The returned config
+    holds the resolved file sizes.
     """
     base = config or CompactionConfig()
     if temperature is not None:
         base = base.with_temperature(resolve_temperature(temperature))
     if overrides:
-        base = CompactionConfig(**{**_fields(base), **overrides})
+        merged = {**_fields(base), **overrides}
+        # A size passed here is explicit, even if it equals the automatic value.
+        merged["_auto_sizes"] = tuple(
+            (n, v) for n, v in (base._auto_sizes or ()) if n not in overrides)
+        base = CompactionConfig(**merged)
 
     table_name: str | None = None
     partition_columns: dict[int, list[Any]] = {}
@@ -82,14 +91,22 @@ def load_partition_stats(
                 "A table name needs a SparkSession: plan_compaction('cat.db.tbl', spark=spark). "
                 "For pyiceberg, pass the loaded Table object instead."
             )
-        from .sources.spark import partition_fields_from_spark, partition_stats_from_spark
+        from .sources.spark import (
+            partition_fields_from_spark,
+            partition_stats_from_spark,
+            table_properties_from_spark,
+        )
 
+        if base.use_table_properties:
+            base = base.with_table_properties(table_properties_from_spark(spark, table))
         stats = partition_stats_from_spark(spark, table, base, snapshot_id)
         table_name = table
         partition_columns = dict(partition_fields_from_spark(spark, table, stats))
     elif _is_pyiceberg_table(table):
         from .sources.pyiceberg import partition_fields, partition_stats_from_pyiceberg
 
+        if base.use_table_properties:
+            base = base.with_table_properties(getattr(table, "properties", None))
         stats = partition_stats_from_pyiceberg(table, base, snapshot_id)
         table_name = ".".join(table.name()) if hasattr(table, "name") else None
         partition_columns = dict(partition_fields(table))

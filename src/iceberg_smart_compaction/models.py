@@ -12,7 +12,10 @@ import json
 import math
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .config import CompactionConfig
 
 MB = 1024 * 1024
 GB = 1024 * MB
@@ -276,6 +279,8 @@ class CompactionPlan(Sequence[PartitionRecommendation]):
     table_name: str | None = None
     partition_columns: Mapping[int, Sequence[Any]] = field(default_factory=dict)
     """spec_id → partition field descriptions, used for ``WHERE`` generation."""
+    config: CompactionConfig | None = None
+    """The settings the plan was made with, file sizes resolved."""
 
     # Sequence protocol ------------------------------------------------------
     def __getitem__(self, i: Any) -> Any:
@@ -317,9 +322,18 @@ class CompactionPlan(Sequence[PartitionRecommendation]):
         return sum(r.benefit_per_scan for r in self.recommendations)
 
     def summary(self) -> dict[str, Any]:
+        sizes: dict[str, Any] = {}
+        if self.config is not None:
+            sizes = {
+                "target_file_size": self.config.target_file_size,
+                "min_file_size": self.config.min_file_size,
+                "max_file_size": self.config.max_file_size,
+                "file_size_source": self.config.file_size_source,
+            }
         return {
             "table": self.table_name,
             "temperature": self.temperature,
+            **sizes,
             "partitions_evaluated": len(self.evaluated),
             "partitions_recommended": len(self.recommendations),
             "files_before": sum(r.files_before for r in self.recommendations),
@@ -352,14 +366,19 @@ class CompactionPlan(Sequence[PartitionRecommendation]):
                 for r in self.recommendations]
 
     def to_spark_sql(self, catalog: str | None = None, table: str | None = None,
-                     options: Mapping[str, str] | None = None) -> list[str]:
+                     options: Mapping[str, str] | None = None,
+                     include_size_options: bool = True) -> list[str]:
         """``CALL <catalog>.system.rewrite_data_files(...)`` statements, one per partition.
+
+        The plan's file sizes and ``min_input_files`` are passed as rewrite options so
+        Iceberg rewrites what the plan assumed; ``options`` you give take precedence.
 
         Partitions whose predicates are identical (bucket fields) share a statement.
         """
         from .sql import rewrite_data_files_sql
 
-        return rewrite_data_files_sql(self, catalog=catalog, table=table, options=options)
+        return rewrite_data_files_sql(self, catalog=catalog, table=table, options=options,
+                                      include_size_options=include_size_options)
 
     def __repr__(self) -> str:
         s = self.summary()
