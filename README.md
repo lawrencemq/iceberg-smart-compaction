@@ -5,7 +5,7 @@
 [![CI](https://github.com/lawrencemq/iceberg-smart-compaction/actions/workflows/ci.yml/badge.svg)](https://github.com/lawrencemq/iceberg-smart-compaction/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/iceberg-smart-compaction.svg)](https://pypi.org/project/iceberg-smart-compaction/)
 [![Python](https://img.shields.io/pypi/pyversions/iceberg-smart-compaction.svg)](https://pypi.org/project/iceberg-smart-compaction/)
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 `iceberg-smart-compaction` reads an Apache Iceberg table's **metadata only** (never the data
 files) and tells you which partitions are worth compacting. It uses
@@ -17,11 +17,11 @@ One knob, **`temperature`**, slides it from *frugal* (only obvious, fast-payback
 to *eager* (anything measurably fragmented).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lawrencemq/iceberg-smart-compaction/main/docs/images/tradeoff.png" width="640"
+  <img src="docs/images/tradeoff.png" width="640"
        alt="Benefit captured vs. compute spent: smart compaction curve above the proportional diagonal">
 </p>
 
-On the [synthetic benchmark table](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/measuring.md) (300 partitions, 27,629 data files),
+On the [synthetic benchmark table](docs/measuring.md) (300 partitions, 27,629 data files),
 the frugal setting captures **66 % of the achievable scan-cost savings for 36 % of the
 compute** of compacting everything. Balanced captures **98 % for 77 %**.
 
@@ -55,7 +55,7 @@ This library decides partition by partition:
 - **Statistical cases.** A partition far more fragmented than its siblings (robust
   z-score), even if absolute counts look modest.
 - **The cost gate.** Every candidate must repay its rewrite within *N* full scans of the
-  partition, by a simple, explainable [cost model](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/cost-model.md).
+  partition, by a simple, explainable [cost model](docs/cost-model.md).
 - **Some imperfection is fine.** A healthy partition with a handful of small files is left
   alone.
 
@@ -155,11 +155,11 @@ plan = plan_compaction(table, config=config)
 ```
 
 File sizes follow each table's `write.target-file-size-bytes` unless you set them; pass
-`use_table_properties=False` to always use the 256 MiB default. See [docs/configuration.md](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/configuration.md) for every option and the exact
+`use_table_properties=False` to always use the 256 MiB default. See [docs/configuration.md](docs/configuration.md) for every option and the exact
 temperature curves.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lawrencemq/iceberg-smart-compaction/main/docs/images/temperature_sweep.png" width="720"
+  <img src="docs/images/temperature_sweep.png" width="720"
        alt="Partitions compacted, data rewritten, scan cost removed and break-even scans versus temperature">
 </p>
 
@@ -191,7 +191,7 @@ for p in rank_partitions(table)[:5]:
 | `recommended`, `reasons`, `skipped_because` | What `plan_compaction` decided at the given temperature, and why. |
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lawrencemq/iceberg-smart-compaction/main/docs/images/importance.png" width="640" alt="Top partitions by share of achievable savings">
+  <img src="docs/images/importance.png" width="640" alt="Top partitions by share of achievable savings">
 </p>
 
 ## Running the compaction
@@ -211,7 +211,7 @@ plan.to_json()   # for Airflow, Dagster, a ticket, a Slack bot...
 Partition transforms (`day`, `month`, `year`, `hour`, `truncate`) are translated back into
 predicates on the source column. For time ranges, run with `spark.sql.session.timeZone=UTC`.
 Iceberg can't filter `rewrite_data_files` by bucket, so bucket fields widen the predicate.
-See [docs/integrations.md](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/integrations.md).
+See [docs/integrations.md](docs/integrations.md).
 
 ## Command line
 
@@ -254,25 +254,25 @@ plot_partition_map(plan_compaction(stats)).savefig("partitions.png")
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lawrencemq/iceberg-smart-compaction/main/docs/images/partition_map.png" width="640" alt="Each partition by file count and mean file size, coloured by decision">
+  <img src="docs/images/partition_map.png" width="640" alt="Each partition by file count and mean file size, coloured by decision">
 </p>
 
 There is also a seeded synthetic-table generator
 (`iceberg_smart_compaction.simulate`) with realistic partition archetypes: streaming
 sinks, trickles, late-data piles, near-target files, CDC deletes, oversized files. Use it
 to benchmark settings and to test your own policies. See
-[docs/measuring.md](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/measuring.md).
+[docs/measuring.md](docs/measuring.md).
 
 ## Documentation
 
 | | |
 |---|---|
-| [How it decides](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/how-it-works.md) | Triggers, the outlier statistics, the cost gate, budgets |
-| [Cost model](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/cost-model.md) | The formulas, the assumptions, and when to change them |
-| [Configuration](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/configuration.md) | Every option and the temperature curves |
-| [Integrations](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/integrations.md) | pyiceberg, Spark, generated SQL, schedulers |
-| [Measuring & charts](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/measuring.md) | Evaluation, sweeps, the simulator, every chart |
-| [API reference](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/api.md) | Public functions and classes |
+| [How it decides](docs/how-it-works.md) | Triggers, the outlier statistics, the cost gate, budgets |
+| [Cost model](docs/cost-model.md) | The formulas, the assumptions, and when to change them |
+| [Configuration](docs/configuration.md) | Every option and the temperature curves |
+| [Integrations](docs/integrations.md) | pyiceberg, Spark, generated SQL, schedulers |
+| [Measuring & charts](docs/measuring.md) | Evaluation, sweeps, the simulator, every chart |
+| [API reference](docs/api.md) | Public functions and classes |
 
 ## Development
 
@@ -300,4 +300,4 @@ ruff check . && mypy
 python scripts/generate_docs_images.py   # regenerate the README charts
 ```
 
-See [CONTRIBUTING.md](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/CONTRIBUTING.md). Licensed under [Apache 2.0](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache 2.0](LICENSE).

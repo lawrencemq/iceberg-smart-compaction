@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- README images and links are relative again, so they render on GitHub while the repo is
+  private. The PyPI copy of the README is rewritten to absolute URLs at build time
+  (`hatch-fancy-pypi-readme`).
 - File sizes now follow each table's `write.target-file-size-bytes` (pyiceberg and Spark).
   Unset minimum and maximum default to half and twice the target. Explicit sizes still win;
   `use_table_properties=False` / `--ignore-table-properties` turns it off.
