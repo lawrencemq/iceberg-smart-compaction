@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
+- README images and links are relative again, so they render on GitHub while the repo is
+  private. The PyPI copy of the README is rewritten to absolute URLs at build time
+  (`hatch-fancy-pypi-readme`).
 - File sizes now follow each table's `write.target-file-size-bytes` (pyiceberg and Spark).
   Unset minimum and maximum default to half and twice the target. Explicit sizes still win;
   `use_table_properties=False` / `--ignore-table-properties` turns it off.
@@ -9,7 +12,7 @@
   (`config`, `table` or `default`). The `plan` CLI prints them.
 - Generated `rewrite_data_files` SQL passes the plan's file sizes and `min_input_files` as
   options, so Iceberg rewrites what the plan assumed (`include_size_options=False` to omit).
-- File sizes must now satisfy `min < target < max` strictly, as Iceberg requires.
+- **Breaking:** file sizes must now satisfy `min < target < max` strictly, as Iceberg requires.
 - The publish workflow no longer fails when the GitHub release already exists; it
   attaches the built files to it instead.
 

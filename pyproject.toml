@@ -1,12 +1,11 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.24", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "iceberg-smart-compaction"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "Decide which Apache Iceberg partitions are worth compacting, so you only spend compute where it pays off at query time."
-readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -54,6 +53,35 @@ iceberg-smart-compaction = "iceberg_smart_compaction.cli:main"
 
 [tool.hatch.version]
 path = "src/iceberg_smart_compaction/__about__.py"
+
+# The README uses relative paths, which work on GitHub whether the repo is public or
+# private. PyPI renders it outside the repository, so the copy in the package metadata
+# gets absolute URLs instead.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# <img src="docs/images/x.png">  →  raw file URL
+pattern = '(src=")(?!https?://)([^"]+)'
+replacement = '\1https://raw.githubusercontent.com/lawrencemq/iceberg-smart-compaction/main/\2'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# ![alt](docs/images/x.png)  →  raw file URL
+pattern = '(!\[[^\]]*\]\()(?!https?://|#)([^)]+)'
+replacement = '\1https://raw.githubusercontent.com/lawrencemq/iceberg-smart-compaction/main/\2'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# [text](docs/page.md)  →  GitHub page URL (images were handled above)
+pattern = '((?<!!)\[[^\]]*\]\()(?!https?://|#)([^)]+)'
+replacement = '\1https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/\2'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# [![badge](...)](LICENSE)  →  GitHub page URL (a link wrapped around an image)
+pattern = '(\)\]\()(?!https?://|#)([^)]+)'
+replacement = '\1https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/\2'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/iceberg_smart_compaction"]
