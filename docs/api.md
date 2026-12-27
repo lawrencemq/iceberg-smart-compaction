@@ -46,7 +46,8 @@ A sequence of recommended `PartitionRecommendation`s (best first). It also has:
 | `total_rewrite_bytes`, `total_files_removed`, `total_compaction_cost`, `total_benefit_per_scan` | |
 | `summary()`, `to_dict()`, `to_json()` | |
 | `where_clauses()` | one Spark SQL predicate per recommendation |
-| `to_spark_sql(catalog=None, table=None, options=None)` | `CALL … rewrite_data_files` statements |
+| `to_spark_sql(catalog=None, table=None, options=None, include_size_options=True)` | `CALL … rewrite_data_files` statements |
+| `config` | the `CompactionConfig` used, with file sizes resolved |
 
 ### `PartitionRecommendation`
 
@@ -74,7 +75,8 @@ A sequence of recommended `PartitionRecommendation`s (best first). It also has:
 ### `CompactionConfig`
 
 See [configuration](configuration.md). `threshold(name)`, `resolved()`,
-`with_temperature(t)`, `from_temperature(t, **kw)`.
+`with_temperature(t)`, `from_temperature(t, **kw)`, `with_table_properties(props)`,
+`is_auto(name)`, `file_size_source`.
 
 ### `PartitionStats`, `FileInfo`, `PartitionKey`, `FileContent`, `PartitionField`
 

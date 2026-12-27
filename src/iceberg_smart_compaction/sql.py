@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from .models import PartitionKey
 
 if TYPE_CHECKING:
+    from .config import CompactionConfig
     from .models import CompactionPlan
 
 EPOCH_DATE = dt.date(1970, 1, 1)
@@ -200,14 +201,32 @@ def where_clause(key: PartitionKey, fields: Sequence[PartitionField] | None = No
     return " AND ".join(preds)
 
 
+def rewrite_options(config: CompactionConfig | None) -> dict[str, str]:
+    """``rewrite_data_files`` options that make Iceberg rewrite what the plan assumed."""
+    if config is None:
+        return {}
+    return {
+        "target-file-size-bytes": str(config.target_file_size),
+        "min-file-size-bytes": str(config.min_file_size),
+        "max-file-size-bytes": str(config.max_file_size),
+        "min-input-files": str(config.min_input_files),
+    }
+
+
 def rewrite_data_files_sql(
     plan: CompactionPlan,
     *,
     catalog: str | None = None,
     table: str | None = None,
     options: Mapping[str, str] | None = None,
+    include_size_options: bool = True,
 ) -> list[str]:
-    """One ``CALL catalog.system.rewrite_data_files(...)`` per distinct ``WHERE`` predicate."""
+    """One ``CALL catalog.system.rewrite_data_files(...)`` per distinct ``WHERE`` predicate.
+
+    With ``include_size_options`` (the default), the plan's target/min/max file sizes and
+    ``min_input_files`` are passed as rewrite options, so Iceberg's bin-packing matches
+    what the plan assumed rather than Iceberg's own defaults. ``options`` override them.
+    """
     table = table or plan.table_name
     if not table:
         raise ValueError("table name is unknown; pass table='db.table'")
@@ -217,7 +236,8 @@ def rewrite_data_files_sql(
             raise ValueError("pass catalog='my_catalog' (or a table name like catalog.db.tbl)")
         table = rest
     proc = f"{catalog}.system.rewrite_data_files"
-    opts = dict(options or {})
+    opts = rewrite_options(plan.config) if include_size_options else {}
+    opts.update(options or {})
     # Merge partitions whose predicates collapse to the same text (bucket fields).
     grouped: dict[str, bool] = {}
     for rec, where in zip(plan.recommendations, plan.where_clauses(), strict=True):

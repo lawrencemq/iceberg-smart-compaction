@@ -183,4 +183,5 @@ def recommend(
         temperature=config.temperature,
         table_name=table_name,
         partition_columns=partition_columns or {},
+        config=config,
     )

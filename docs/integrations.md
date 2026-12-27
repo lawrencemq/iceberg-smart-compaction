@@ -52,13 +52,18 @@ produces
 CALL prod.system.rewrite_data_files(
   table => 'analytics.events',
   where => 'region = \'us\' AND (ts >= TIMESTAMP \'2024-01-01 00:00:00\' AND ts < TIMESTAMP \'2024-01-02 00:00:00\')',
-  options => map('partial-progress.enabled', 'true'))
+  options => map('target-file-size-bytes', '268435456', 'min-file-size-bytes', '134217728',
+                 'max-file-size-bytes', '536870912', 'min-input-files', '2',
+                 'partial-progress.enabled', 'true'))
 ```
 
 - If `catalog` is omitted, the first part of a three-part table name is used.
 - Partitions recommended for **delete files** get `delete-file-threshold => 1`, so the
   rewrite applies them.
-- Consider also passing `target-file-size-bytes` matching your `CompactionConfig`.
+- The plan's target/min/max file sizes and `min_input_files` are always passed, so
+  Iceberg rewrites the files the plan counted. Otherwise Iceberg's own defaults
+  (minimum 75 % of target, at least 5 input files) can rewrite more or fewer. Your
+  `options` take precedence; `include_size_options=False` leaves them out.
 
 ### Transform translation
 

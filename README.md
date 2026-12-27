@@ -50,7 +50,7 @@ compute rewriting partitions that were fine, or barely bad, or will never be rea
 
 This library decides partition by partition:
 
-- **Obvious cases.** Lots of files under 128 MiB making up most of the partition, or a pile
+- **Obvious cases.** Lots of small files (under half the table's target size, 128 MiB by default) making up most of the partition, or a pile
   of delete files.
 - **Statistical cases.** A partition far more fragmented than its siblings (robust
   z-score), even if absolute counts look modest.
@@ -145,16 +145,17 @@ from iceberg_smart_compaction import CompactionConfig, MB, GB, plan_compaction
 
 config = CompactionConfig(
     temperature=0.4,
-    target_file_size=512 * MB,      # what compaction writes
-    min_file_size=256 * MB,         # below this is "small"
-    max_file_size=1024 * MB,        # above this is "large"
+    target_file_size=512 * MB,      # default: the table's write.target-file-size-bytes
+    min_file_size=256 * MB,         # below this is "small" (default: half the target)
+    max_file_size=1024 * MB,        # above this is "large" (default: twice the target)
     max_break_even_scans=20,        # pin the cost gate regardless of temperature
     max_rewrite_bytes=500 * GB,     # budget: best-scoring partitions first
 )
 plan = plan_compaction(table, config=config)
 ```
 
-See [docs/configuration.md](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/configuration.md) for every option and the exact
+File sizes follow each table's `write.target-file-size-bytes` unless you set them; pass
+`use_table_properties=False` to always use the 256 MiB default. See [docs/configuration.md](https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/docs/configuration.md) for every option and the exact
 temperature curves.
 
 <p align="center">
