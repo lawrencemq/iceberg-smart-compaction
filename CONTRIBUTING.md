@@ -21,6 +21,16 @@ ruff check . && mypy
 - Behaviour changes to thresholds or the cost model should update
   `docs/configuration.md` / `docs/cost-model.md` and regenerate the charts
   (`python scripts/generate_docs_images.py`).
+- The documentation site is built with MkDocs Material from `docs/`, plus the README (as
+  the home page) and CHANGELOG. To preview it:
+
+  ```bash
+  pip install -e ".[docs]"
+  mkdocs serve
+  ```
+
+  CI runs `mkdocs build --strict` on every PR, and merging to `main` publishes the site
+  to GitHub Pages. Page titles and search descriptions live in `scripts/mkdocs_hooks.py`.
 - The test suite guards some properties (monotonic in temperature, healthy partitions
   never chosen, streaming partitions always chosen). Keep them green.
 - Set `ISC_ICEBERG_SPARK_PACKAGE` to test another Iceberg runtime version.

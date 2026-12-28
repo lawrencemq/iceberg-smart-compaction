@@ -265,6 +265,8 @@ to benchmark settings and to test your own policies. See
 
 ## Documentation
 
+The full documentation is at **[lawrencemq.github.io/iceberg-smart-compaction](https://lawrencemq.github.io/iceberg-smart-compaction/)**. The same pages are in [`docs/`](https://github.com/lawrencemq/iceberg-smart-compaction/tree/main/docs):
+
 | | |
 |---|---|
 | [How it decides](docs/how-it-works.md) | Triggers, the outlier statistics, the cost gate, budgets |

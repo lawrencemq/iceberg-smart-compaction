@@ -36,6 +36,7 @@ pyiceberg = ["pyiceberg[pyarrow]>=0.7"]
 spark = ["pyspark>=3.4"]
 viz = ["matplotlib>=3.7"]
 all = ["iceberg-smart-compaction[pyiceberg,spark,viz]"]
+docs = ["mkdocs-material>=9.5,<10"]
 dev = [
     "pytest>=7.4",
     "pytest-cov>=4.1",
@@ -47,7 +48,8 @@ dev = [
 
 [project.urls]
 Homepage = "https://github.com/lawrencemq/iceberg-smart-compaction"
-Documentation = "https://github.com/lawrencemq/iceberg-smart-compaction/tree/main/docs"
+Documentation = "https://lawrencemq.github.io/iceberg-smart-compaction/"
+Changelog = "https://github.com/lawrencemq/iceberg-smart-compaction/blob/main/CHANGELOG.md"
 Issues = "https://github.com/lawrencemq/iceberg-smart-compaction/issues"
 
 [project.scripts]
