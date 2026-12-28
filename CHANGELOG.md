@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Python 3.14 and 3.15 are now tested in CI and listed as supported. No code changes were
+  needed. The Spark integration is still tested on Python 3.12 only.
+
 ## 0.2.0
 
 - README images and links are relative again, so they render on GitHub while the repo is

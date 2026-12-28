@@ -77,7 +77,7 @@ pip install "iceberg-smart-compaction[viz]"         # charts (matplotlib)
 pip install "iceberg-smart-compaction[all]"         # everything
 ```
 
-The decision engine itself has **no dependencies**. Python 3.10+.
+The decision engine itself has **no dependencies**. Python 3.10+ (tested on 3.10–3.15).
 
 ## Quickstart
 
