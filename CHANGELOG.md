@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Documentation site at https://lawrencemq.github.io/iceberg-smart-compaction/, built with
+  MkDocs Material and published from `main` by GitHub Actions. The package's
+  Documentation link now points there.
+
 ## 0.2.1
 
 - Python 3.14 and 3.15 are now tested in CI and listed as supported. No code changes were
