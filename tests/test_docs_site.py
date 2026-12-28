@@ -54,3 +54,14 @@ def test_every_page_has_search_metadata():
         assert len(title) <= 70, title
         # Google shows about 160 characters of a description.
         assert 50 <= len(description) <= 160, description
+
+
+def test_google_site_verification_on_home_page(tmp_path):
+    from mkdocs.commands.build import build
+    from mkdocs.config import load_config
+
+    cfg = load_config(str(ROOT / "mkdocs.yml"), site_dir=str(tmp_path))
+    build(cfg)
+    head = (tmp_path / "index.html").read_text().split("</head>")[0]
+    assert '<meta name="google-site-verification" ' \
+           'content="sCzCf_MAh-FtRDKnY9yHQYhjFiBmCiesmXNRixUhJbM"' in head
